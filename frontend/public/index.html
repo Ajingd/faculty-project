@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FPAS - Faculty Performance Appraisal System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .loading { display: flex; justify-content: center; align-items: center; height: 200px; }
+        .spinner { border: 3px solid #e5e7eb; border-top: 3px solid #3b82f6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: { 50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af', 900: '#1e3a8a' }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50">
+    <div id="app"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, createContext, useContext } = React;
+
+        const API_BASE = window.location.origin + '/my%20faculty/backend';
+
+        // Auth Context
+        const AuthContext = createContext(null);
+
+        function AuthProvider({ children }) {
+            const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('fpas_user') || 'null'));
+            const [token, setToken] = useState(localStorage.getItem('fpas_token'));
+
+            const login = async (identifier, password) => {
+                const res = await fetch(API_BASE + '/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ employee_id: identifier, password })
+                });
+                const data = await res.json();
+                if (data.token) {
+                    localStorage.setItem('fpas_token', data.token);
+                    localStorage.setItem('fpas_user', JSON.stringify(data.user));
+                    setToken(data.token);
+                    setUser(data.user);
+                }
+                return data;
+            };
+
+            const logout = () => {
+                localStorage.removeItem('fpas_token');
+                localStorage.removeItem('fpas_user');
+                setToken(null);
+                setUser(null);
+            };
+
+            return React.createElement(AuthContext.Provider, { value: { user, token, login, logout, role: user?.role } }, children);
+        }
+
+        function useAuth() { return useContext(AuthContext); }
+
+        // API Helper
+        async function apiCall(endpoint, options = {}) {
+            const token = localStorage.getItem('fpas_token');
+            const headers = { 'Content-Type': 'application/json', ...options.headers };
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+
+            const res = await fetch(API_BASE + endpoint, { ...options, headers });
+            return res.json();
+        }
+
+        // Login Page
+        function LoginPage() {
+            const { login } = useAuth();
+            const [id, setId] = useState('');
+            const [password, setPassword] = useState('');
+            const [error, setError] = useState('');
+            const [loading, setLoading] = useState(false);
+            const [showPw, setShowPw] = useState(false);
+            const [page, setPage] = useState('login');
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setLoading(true);
+                try {
+                    const data = await login(id, password);
+                    if (data.error) setError(data.error);
+                } catch (err) {
+                    setError('Connection failed. Ensure XAMPP Apache/MySQL is running.');
+                }
+                setLoading(false);
+            };
+
+            return React.createElement('div', { className: 'min-h-screen bg-gradient-to-br from-primary-600 to-primary-800 flex items-center justify-center p-4' },
+                React.createElement('div', { className: 'bg-white rounded-2xl shadow-xl w-full max-w-md p-8' },
+                    React.createElement('div', { className: 'text-center mb-8' },
+                        React.createElement('div', { className: 'w-16 h-16 bg-primary-100 rounded-xl flex items-center justify-center mx-auto mb-4' },
+                            React.createElement('span', { className: 'text-3xl' }, '\u{1F4CB}')
+                        ),
+                        React.createElement('h1', { className: 'text-2xl font-bold text-gray-900' }, 'FPAS'),
+                        React.createElement('p', { className: 'text-gray-500 mt-1' }, 'Faculty Performance Appraisal System')
+                    ),
+                    error && React.createElement('div', { className: 'bg-red-50 border border-red-200 rounded-lg p-3 mb-6 text-sm text-red-700' }, error),
+                    React.createElement('form', { onSubmit: handleSubmit, className: 'space-y-5' },
+                        React.createElement('div', {},
+                            React.createElement('label', { className: 'block text-sm font-medium text-gray-700 mb-1.5' }, 'Employee ID or Email'),
+                            React.createElement('input', { type: 'text', value: id, onChange: e => setId(e.target.value), className: 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none', placeholder: 'Enter Employee ID or Email', required: true })
+                        ),
+                        React.createElement('div', {},
+                            React.createElement('label', { className: 'block text-sm font-medium text-gray-700 mb-1.5' }, 'Password'),
+                            React.createElement('div', { className: 'relative' },
+                                React.createElement('input', { type: showPw ? 'text' : 'password', value: password, onChange: e => setPassword(e.target.value), className: 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none pr-10', placeholder: 'Enter password', required: true }),
+                                React.createElement('button', { type: 'button', onClick: () => setShowPw(!showPw), className: 'absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm' }, showPw ? 'Hide' : 'Show')
+                            )
+                        ),
+                        React.createElement('button', { type: 'submit', disabled: loading, className: 'w-full bg-primary-600 hover:bg-primary-700 text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-50' },
+                            loading ? 'Signing in...' : 'Sign In'
+                        )
+                    ),
+                    React.createElement('div', { className: 'mt-8 p-4 bg-gray-50 rounded-lg text-sm' },
+                        React.createElement('p', { className: 'font-medium text-gray-700 mb-2' }, 'Demo Credentials:'),
+                        React.createElement('p', null, 'Admin: ADMIN001 / admin123'),
+                        React.createElement('p', null, 'Faculty: FAC001 / faculty123'),
+                        React.createElement('p', null, 'HOD: FAC002 / faculty123'),
+                        React.createElement('p', null, 'IQAC: FAC004 / faculty123'),
+                        React.createElement('p', null, 'Dean: FAC005 / faculty123'),
+                        React.createElement('p', null, 'Principal: FAC006 / faculty123')
+                    )
+                )
+            );
+        }
+
+        // Dashboard
+        function DashboardPage() {
+            const { user, role, logout } = useAuth();
+            const [stats, setStats] = useState(null);
+            const [appraisals, setAppraisals] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [view, setView] = useState('dashboard');
+
+            useEffect(() => {
+                loadData();
+            }, []);
+
+            const loadData = async () => {
+                try {
+                    const [statsRes, appRes] = await Promise.all([
+                        apiCall('/analytics/dashboard'),
+                        apiCall('/appraisal/list')
+                    ]);
+                    setStats(statsRes.data);
+                    setAppraisals(appRes.data || []);
+                } catch (e) { console.error(e); }
+                setLoading(false);
+            };
+
+            const statusColors = {
+                'Draft': 'bg-gray-100 text-gray-700', 'Submitted': 'bg-blue-100 text-blue-700',
+                'Under HOD Review': 'bg-yellow-100 text-yellow-700', 'Under IQAC Review': 'bg-purple-100 text-purple-700',
+                'Under Dean Review': 'bg-indigo-100 text-indigo-700', 'Under Principal Review': 'bg-orange-100 text-orange-700',
+                'Approved': 'bg-green-100 text-green-700', 'Rejected': 'bg-red-100 text-red-700'
+            };
+
+            const navItems = [
+                { label: 'Dashboard', view: 'dashboard', roles: ['Faculty','HOD','IQAC','Dean','Principal','Admin'] },
+                { label: 'Profile', view: 'profile', roles: ['Faculty','HOD','IQAC','Dean','Principal','Admin'] },
+                { label: 'Appraisal Form', view: 'appraisal-form', roles: ['Faculty'] },
+                { label: 'My Appraisals', view: 'appraisal-list', roles: ['Faculty','HOD','IQAC','Dean','Principal','Admin'] },
+                { label: 'Approvals', view: 'approval', roles: ['HOD','IQAC','Dean','Principal'] },
+                { label: 'Analytics', view: 'analytics', roles: ['HOD','IQAC','Dean','Principal','Admin'] },
+                { label: 'Staff', view: 'staff', roles: ['Admin'] },
+                { label: 'Reports', view: 'reports', roles: ['Faculty','HOD','IQAC','Dean','Principal','Admin'] },
+            ].filter(n => n.roles.includes(role));
+
+            if (loading) return React.createElement('div', { className: 'loading' }, React.createElement('div', { className: 'spinner' }));
+
+            const renderContent = () => {
+                switch(view) {
+                    case 'profile': return React.createElement(ProfilePage, { user });
+                    case 'appraisal-form': return React.createElement(AppraisalFormPage, { onSuccess: () => { setView('appraisal-list'); loadData(); } });
+                    case 'appraisal-list': return React.createElement(AppraisalListPage, { appraisals, statusColors, onView: (id) => { setView('appraisal-detail'); setSelectedAppraisal(id); } });
+                    case 'appraisal-detail': return React.createElement(AppraisalDetailPage, { statusColors, onBack: () => setView('appraisal-list') });
+                    case 'approval': return React.createElement(ApprovalPage, { statusColors, onRefresh: loadData });
+                    case 'analytics': return React.createElement(AnalyticsPage, { stats });
+                    case 'staff': return React.createElement(StaffPage, {});
+                    case 'reports': return React.createElement(ReportsPage, { appraisals, statusColors });
+                    default: return React.createElement(DashboardContent, { stats, appraisals, statusColors });
+                }
+            };
+
+            let selectedAppraisal = null;
+            function setSelectedAppraisal(id) { selectedAppraisal = id; }
+
+            return React.createElement('div', { className: 'min-h-screen bg-gray-50' },
+                React.createElement('div', { className: 'flex' },
+                    React.createElement('aside', { className: 'w-64 bg-white border-r border-gray-200 min-h-screen hidden lg:block' },
+                        React.createElement('div', { className: 'p-4 border-b border-gray-200' },
+                            React.createElement('div', { className: 'flex items-center gap-3' },
+                                React.createElement('div', { className: 'w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center text-white font-bold' }, 'F'),
+                                React.createElement('div', {},
+                                    React.createElement('h1', { className: 'text-lg font-bold text-primary-700' }, 'FPAS'),
+                                    React.createElement('p', { className: 'text-xs text-gray-500' }, 'Performance Appraisal')
+                                )
+                            )
+                        ),
+                        React.createElement('nav', { className: 'p-4 space-y-1' },
+                            navItems.map(item => React.createElement('button', {
+                                key: item.view,
+                                onClick: () => setView(item.view),
+                                className: `w-full text-left px-3 py-2.5 rounded-lg transition-colors text-sm font-medium ${view === item.view ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-100'}`
+                            }, item.label))
+                        ),
+                        React.createElement('div', { className: 'p-4 border-t border-gray-200 mt-auto' },
+                            React.createElement('div', { className: 'flex items-center gap-3' },
+                                React.createElement('div', { className: 'w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center text-primary-700 font-semibold' }, user?.full_name?.[0]),
+                                React.createElement('div', { className: 'flex-1 min-w-0' },
+                                    React.createElement('p', { className: 'text-sm font-medium truncate' }, user?.full_name),
+                                    React.createElement('p', { className: 'text-xs text-gray-500' }, role)
+                                )
+                            ),
+                            React.createElement('button', { onClick: logout, className: 'mt-3 w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg' }, 'Logout')
+                        )
+                    ),
+                    React.createElement('main', { className: 'flex-1 p-6' },
+                        React.createElement('header', { className: 'mb-6 flex items-center justify-between' },
+                            React.createElement('div', {},
+                                React.createElement('h2', { className: 'text-2xl font-bold' }, navItems.find(n => n.view === view)?.label || 'Dashboard'),
+                                React.createElement('p', { className: 'text-gray-500 text-sm' }, `${user?.department} | ${role}`)
+                            )
+                        ),
+                        renderContent()
+                    )
+                )
+            );
+        }
+
+        // Dashboard Content
+        function DashboardContent({ stats, appraisals, statusColors }) {
+            return React.createElement('div', { className: 'space-y-6' },
+                React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-4 gap-4' },
+                    React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                        React.createElement('div', { className: 'flex items-center gap-4' },
+                            React.createElement('div', { className: 'w-12 h-12 bg-blue-500 rounded-xl flex items-center justify-center text-white' }, '\u{1F465}'),
+                            React.createElement('div', {}, React.createElement('p', { className: 'text-sm text-gray-500' }, 'Total Staff'), React.createElement('p', { className: 'text-2xl font-bold' }, stats?.total_staff || 0))
+                        )
+                    ),
+                    React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                        React.createElement('div', { className: 'flex items-center gap-4' },
+                            React.createElement('div', { className: 'w-12 h-12 bg-green-500 rounded-xl flex items-center justify-center text-white' }, '\u{1F4CB}'),
+                            React.createElement('div', {}, React.createElement('p', { className: 'text-sm text-gray-500' }, 'Appraisals'), React.createElement('p', { className: 'text-2xl font-bold' }, stats?.total_appraisals || 0))
+                        )
+                    ),
+                    React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                        React.createElement('div', { className: 'flex items-center gap-4' },
+                            React.createElement('div', { className: 'w-12 h-12 bg-emerald-500 rounded-xl flex items-center justify-center text-white' }, '\u2705'),
+                            React.createElement('div', {}, React.createElement('p', { className: 'text-sm text-gray-500' }, 'Approved'), React.createElement('p', { className: 'text-2xl font-bold' }, stats?.approved || 0))
+                        )
+                    ),
+                    React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                        React.createElement('div', { className: 'flex items-center gap-4' },
+                            React.createElement('div', { className: 'w-12 h-12 bg-amber-500 rounded-xl flex items-center justify-center text-white' }, '\u23F1'),
+                            React.createElement('div', {}, React.createElement('p', { className: 'text-sm text-gray-500' }, 'Pending'), React.createElement('p', { className: 'text-2xl font-bold' }, stats?.pending || 0))
+                        )
+                    )
+                ),
+                React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                    React.createElement('h3', { className: 'text-lg font-semibold mb-4' }, 'Recent Appraisals'),
+                    appraisals?.length > 0 ? React.createElement('table', { className: 'w-full' },
+                        React.createElement('thead', null,
+                            React.createElement('tr', { className: 'border-b' },
+                                React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Name'),
+                                React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Department'),
+                                React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Score'),
+                                React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Status')
+                            )
+                        ),
+                        React.createElement('tbody', null,
+                            appraisals.slice(0, 5).map(a =>
+                                React.createElement('tr', { key: a.id, className: 'border-b hover:bg-gray-50' },
+                                    React.createElement('td', { className: 'py-2 px-3' }, React.createElement('p', { className: 'font-medium' }, a.full_name), React.createElement('p', { className: 'text-sm text-gray-500' }, a.employee_id)),
+                                    React.createElement('td', { className: 'py-2 px-3' }, a.department),
+                                    React.createElement('td', { className: 'py-2 px-3 font-medium' }, a.total_score || 'N/A'),
+                                    React.createElement('td', { className: 'py-2 px-3' }, React.createElement('span', { className: `inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[a.status]}` }, a.status))
+                                )
+                            )
+                        )
+                    ) : React.createElement('p', { className: 'text-gray-500 text-center py-8' }, 'No appraisals found')
+                )
+            );
+        }
+
+        // Profile Page
+        function ProfilePage({ user }) {
+            return React.createElement('div', { className: 'max-w-2xl' },
+                React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                    React.createElement('div', { className: 'flex items-center gap-6 mb-8 pb-6 border-b' },
+                        React.createElement('div', { className: 'w-24 h-24 bg-primary-100 rounded-full flex items-center justify-center text-3xl font-bold text-primary-600' }, user?.full_name?.[0]),
+                        React.createElement('div', {},
+                            React.createElement('h2', { className: 'text-xl font-bold' }, user?.full_name),
+                            React.createElement('p', { className: 'text-gray-500' }, `${user?.designation} - ${user?.department}`),
+                            React.createElement('span', { className: 'inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-700 mt-2' }, user?.role)
+                        )
+                    ),
+                    React.createElement('div', { className: 'grid grid-cols-2 gap-6' },
+                        React.createElement('div', {}, React.createElement('p', { className: 'text-sm text-gray-500' }, 'Employee ID'), React.createElement('p', { className: 'font-medium' }, user?.employee_id)),
+                        React.createElement('div', {}, React.createElement('p', { className: 'text-sm text-gray-500' }, 'Email'), React.createElement('p', { className: 'font-medium' }, user?.email)),
+                        React.createElement('div', {}, React.createElement('p', { className: 'text-sm text-gray-500' }, 'Department'), React.createElement('p', { className: 'font-medium' }, user?.department)),
+                        React.createElement('div', {}, React.createElement('p', { className: 'text-sm text-gray-500' }, 'Role'), React.createElement('p', { className: 'font-medium' }, user?.role))
+                    )
+                )
+            );
+        }
+
+        // Appraisal Form
+        function AppraisalFormPage({ onSuccess }) {
+            const [sections, setSections] = useState({});
+            const [scores, setScores] = useState({ total: 0 });
+            const [saving, setSaving] = useState(false);
+
+            const addEntry = (sec, sub) => {
+                setSections(prev => ({
+                    ...prev,
+                    [sec]: { ...prev[sec], [sub]: [...(prev[sec]?.[sub] || []), {}] }
+                }));
+            };
+
+            const updateEntry = (sec, sub, idx, field, val) => {
+                const entries = [...(sections[sec]?.[sub] || [])];
+                entries[idx] = { ...entries[idx], [field]: val };
+                setSections(prev => ({ ...prev, [sec]: { ...prev[sec], [sub]: entries } }));
+            };
+
+            const removeEntry = (sec, sub, idx) => {
+                setSections(prev => ({ ...prev, [sec]: { ...prev[sec], [sub]: prev[sec][sub].filter((_, i) => i !== idx) } }));
+            };
+
+            const calcScores = () => {
+                let s = { section_a: 0, section_b: 0, section_c: 0, section_d: 0, section_e: 0, section_f: 0, section_g: 0, total: 0 };
+                let aDept = (sections.section_a?.departmental || []).reduce((sum, i) => sum + (+i.points || 0), 0);
+                let aInst = (sections.section_a?.institutional || []).reduce((sum, i) => sum + (+i.points || 0), 0);
+                let aConf = (sections.section_a?.conference_fdp || []).reduce((sum, i) => sum + (+i.points || 0), 0);
+                s.section_a = Math.min(Math.min(aDept, 5) + Math.min(aInst, 10) + Math.min((aConf/2)*1.5, 10), 15);
+                let bQual = (sections.section_b?.qualifications || []).reduce((sum, i) => sum + ({PDF:5,PhD:5,GATE:3,NET:3}[i.type]||0), 0);
+                let bFdp = (sections.section_b?.fdp_courses || []).reduce((sum, i) => sum + ((+i.duration_days||0)>=5?2:1), 0);
+                s.section_b = Math.min(bQual, 5) + Math.min(bFdp, 5);
+                let cTotal = (sections.section_c?.subjects || []).reduce((sum, i) => {
+                    const pct = (+i.students_registered||0) > 0 ? ((+i.students_passed||0)/(+i.students_registered||0))*100 : 0;
+                    return sum + (pct>=90?5:pct>=80?4:pct>=70?3:pct>=60?2:pct>=50?1:0);
+                }, 0);
+                s.section_c = Math.min((cTotal/4)*2.5, 25);
+                let dPapers = (sections.section_d?.papers || []).reduce((sum, i) => sum + ({Q1:5,Q2:4,Q3:3,Q4:2,Scopus:5,'Web of Science':4,'UGC Listed':3}[i.quartile]||2), 0);
+                let dPatents = (sections.section_d?.patents || []).reduce((sum, i) => sum + ({Filed:2,Published:3,Granted:5,Commercialized:8}[i.status]||2), 0);
+                let dCit = ((+sections.section_d?.citation_count||0)/3)*2;
+                s.section_d = Math.min(dPapers,10) + Math.min(dPatents,5) + Math.min(dCit,5);
+                let eTotal = (sections.section_e?.projects || []).reduce((sum, i) => {
+                    const pts = (+i.amount||0)>=1000000?5:(+i.amount||0)>=500000?3:2;
+                    return sum + (i.role==='PI'?pts:pts*0.5);
+                }, 0);
+                s.section_e = Math.min(eTotal, 10);
+                let fMent = (sections.section_f?.mentoring || []).reduce((sum, i) => sum + ((+i.trl_level||1)*0.5), 0);
+                let fCert = (sections.section_f?.certifications || []).reduce((sum, i) => sum + ((+i.students_certified||0)>10?3:(+i.students_certified||0)>5?2:1), 0);
+                s.section_f = Math.min(fMent, 5) + Math.min(fCert, 5);
+                let gTotal = (sections.section_g?.activities || []).reduce((sum, i) => sum + (+i.points||0), 0);
+                s.section_g = Math.min(gTotal, 10);
+                s.total = Math.round(s.section_a+s.section_b+s.section_c+s.section_d+s.section_e+s.section_f+s.section_g, 2);
+                setScores(s);
+                return s;
+            };
+
+            const handleSave = async () => {
+                setSaving(true);
+                calcScores();
+                try {
+                    await apiCall('/appraisal/save', { method: 'POST', body: JSON.stringify({ sections_data: sections }) });
+                    alert('Draft saved!');
+                } catch (e) { alert('Save failed'); }
+                setSaving(false);
+            };
+
+            const handleSubmit = async () => {
+                if (!confirm('Submit and lock form?')) return;
+                setSaving(true);
+                try {
+                    const r = await apiCall('/appraisal/save', { method: 'POST', body: JSON.stringify({ sections_data: sections }) });
+                    await apiCall('/appraisal/submit', { method: 'POST', body: JSON.stringify({ appraisal_id: r.appraisal_id, sections_data: sections }) });
+                    alert('Submitted!');
+                    onSuccess();
+                } catch (e) { alert(e.error || 'Submit failed'); }
+                setSaving(false);
+            };
+
+            const Section = ({ title, max, score, children }) =>
+                React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-4' },
+                    React.createElement('div', { className: 'flex items-center justify-between mb-4' },
+                        React.createElement('h3', { className: 'font-semibold' }, `${title} (Max: ${max})`),
+                        React.createElement('span', { className: 'font-bold text-primary-600' }, `Score: ${score?.toFixed(2)||'0.00'}`)
+                    ),
+                    children
+                );
+
+            const EntryRow = ({ sec, sub, fields, onAdd, entries }) =>
+                React.createElement('div', { className: 'space-y-2' },
+                    (entries || []).map((item, idx) =>
+                        React.createElement('div', { key: idx, className: 'flex gap-2 items-end p-2 bg-gray-50 rounded' },
+                            ...fields.map(f =>
+                                React.createElement(f.type === 'select' ? 'select' : 'input', {
+                                    key: f.key,
+                                    type: f.type === 'number' ? 'number' : 'text',
+                                    className: 'flex-1 px-2 py-1 border rounded text-sm',
+                                    value: item[f.key] || '',
+                                    onChange: e => updateEntry(sec, sub, idx, f.key, e.target.value),
+                                    placeholder: f.placeholder,
+                                    ...(f.type === 'select' ? { children: f.options.map(o => React.createElement('option', { key: o, value: o }, o)) } : {})
+                                })
+                            ),
+                            React.createElement('button', { onClick: () => removeEntry(sec, sub, idx), className: 'p-1 text-red-500' }, '\u2716')
+                        )
+                    ),
+                    React.createElement('button', { onClick: () => onAdd(sec, sub), className: 'text-sm text-primary-600 hover:underline' }, '+ Add Entry')
+                );
+
+            return React.createElement('div', { className: 'max-w-4xl space-y-6' },
+                React.createElement('div', { className: 'card bg-gradient-to-r from-primary-50 to-blue-50' },
+                    React.createElement('h3', { className: 'font-semibold mb-2' }, 'Live Score Summary'),
+                    React.createElement('div', { className: 'grid grid-cols-7 gap-2 text-center' },
+                        [{l:'A',v:scores.section_a,m:15},{l:'B',v:scores.section_b,m:10},{l:'C',v:scores.section_c,m:25},{l:'D',v:scores.section_d,m:20},{l:'E',v:scores.section_e,m:10},{l:'F',v:scores.section_f,m:10},{l:'G',v:scores.section_g,m:10}].map(s =>
+                            React.createElement('div', { key: s.l, className: 'bg-white rounded p-2' },
+                                React.createElement('p', { className: 'text-xs text-gray-500' }, s.l),
+                                React.createElement('p', { className: 'font-bold' }, s.v?.toFixed(1)||'0'),
+                                React.createElement('p', { className: 'text-xs text-gray-400' }, `/${s.m}`)
+                            )
+                        )
+                    ),
+                    React.createElement('p', { className: 'text-center mt-2 font-bold text-primary-700' }, `Total: ${scores.total||0}/100`)
+                ),
+                React.createElement(Section, { title: 'A. Administrative Responsibilities', max: 15, score: scores.section_a },
+                    React.createElement('p', { className: 'text-sm font-medium mb-2' }, 'Departmental Responsibilities (Max: 5)'),
+                    React.createElement(EntryRow, { sec: 'section_a', sub: 'departmental', fields: [{key:'semester',placeholder:'Semester'},{key:'activity',placeholder:'Activity'},{key:'points',placeholder:'Points',type:'number'}], onAdd: addEntry, entries: sections.section_a?.departmental }),
+                    React.createElement('p', { className: 'text-sm font-medium mb-2 mt-4' }, 'Institutional Responsibilities (Max: 10)'),
+                    React.createElement(EntryRow, { sec: 'section_a', sub: 'institutional', fields: [{key:'role',placeholder:'Role'},{key:'description',placeholder:'Description'},{key:'points',placeholder:'Points',type:'number'}], onAdd: addEntry, entries: sections.section_a?.institutional }),
+                    React.createElement('p', { className: 'text-sm font-medium mb-2 mt-4' }, 'Conference & FDP (Max: 10, Normalized: Total/2*1.5)'),
+                    React.createElement(EntryRow, { sec: 'section_a', sub: 'conference_fdp', fields: [{key:'event_type',placeholder:'Type'},{key:'role',placeholder:'Role'},{key:'points',placeholder:'Points',type:'number'}], onAdd: addEntry, entries: sections.section_a?.conference_fdp })
+                ),
+                React.createElement(Section, { title: 'B. Professional Development', max: 10, score: scores.section_b },
+                    React.createElement('p', { className: 'text-sm font-medium mb-2' }, 'Qualifications (PDF:5, PhD:5, GATE:3, NET:3)'),
+                    React.createElement(EntryRow, { sec: 'section_b', sub: 'qualifications', fields: [{key:'type',placeholder:'Type'},{key:'year',placeholder:'Year',type:'number'}], onAdd: addEntry, entries: sections.section_b?.qualifications }),
+                    React.createElement('p', { className: 'text-sm font-medium mb-2 mt-4' }, 'FDP/Courses (>=5 days: 2pts, <5: 1pt)'),
+                    React.createElement(EntryRow, { sec: 'section_b', sub: 'fdp_courses', fields: [{key:'title',placeholder:'Title'},{key:'organizer',placeholder:'Organizer'},{key:'duration_days',placeholder:'Days',type:'number'}], onAdd: addEntry, entries: sections.section_b?.fdp_courses })
+                ),
+                React.createElement(Section, { title: 'C. Academic Achievement', max: 25, score: scores.section_c },
+                    React.createElement('p', { className: 'text-sm font-medium mb-2' }, 'Subjects (Normalized: Total/4*2.5)'),
+                    React.createElement(EntryRow, { sec: 'section_c', sub: 'subjects', fields: [{key:'course',placeholder:'Course'},{key:'course_type',placeholder:'Type'},{key:'students_registered',placeholder:'Registered',type:'number'},{key:'students_passed',placeholder:'Passed',type:'number'}], onAdd: addEntry, entries: sections.section_c?.subjects })
+                ),
+                React.createElement(Section, { title: 'D. Research & Innovation', max: 20, score: scores.section_d },
+                    React.createElement('p', { className: 'text-sm font-medium mb-2' }, 'Papers (Q1:5, Q2:4, Q3:3, Q4:2)'),
+                    React.createElement(EntryRow, { sec: 'section_d', sub: 'papers', fields: [{key:'title',placeholder:'Title'},{key:'quartile',placeholder:'Q1-Q4'},{key:'authorship',placeholder:'Authorship'}], onAdd: addEntry, entries: sections.section_d?.papers }),
+                    React.createElement('p', { className: 'text-sm font-medium mb-2 mt-4' }, 'Patents (Filed:2, Published:3, Granted:5, Commercialized:8)'),
+                    React.createElement(EntryRow, { sec: 'section_d', sub: 'patents', fields: [{key:'title',placeholder:'Title'},{key:'status',placeholder:'Status'}], onAdd: addEntry, entries: sections.section_d?.patents }),
+                    React.createElement('div', { className: 'mt-4' },
+                        React.createElement('label', { className: 'text-sm text-gray-500' }, 'Citation Count'),
+                        React.createElement('input', { type: 'number', className: 'w-32 px-2 py-1 border rounded text-sm ml-2', value: sections.section_d?.citation_count || '', onChange: e => setSections(prev => ({...prev, section_d: {...prev.section_d, citation_count: e.target.value}})) })
+                    )
+                ),
+                React.createElement(Section, { title: 'E. Funded Projects', max: 10, score: scores.section_e },
+                    React.createElement(EntryRow, { sec: 'section_e', sub: 'projects', fields: [{key:'title',placeholder:'Title'},{key:'agency',placeholder:'Agency'},{key:'amount',placeholder:'Amount',type:'number'},{key:'role',placeholder:'PI/Co-PI'}], onAdd: addEntry, entries: sections.section_e?.projects })
+                ),
+                React.createElement(Section, { title: 'F. Student Development', max: 10, score: scores.section_f },
+                    React.createElement('p', { className: 'text-sm font-medium mb-2' }, 'Mentoring (TRL * 0.5)'),
+                    React.createElement(EntryRow, { sec: 'section_f', sub: 'mentoring', fields: [{key:'event',placeholder:'Event'},{key:'trl_level',placeholder:'TRL 1-9',type:'number'}], onAdd: addEntry, entries: sections.section_f?.mentoring }),
+                    React.createElement('p', { className: 'text-sm font-medium mb-2 mt-4' }, 'Student Certifications'),
+                    React.createElement(EntryRow, { sec: 'section_f', sub: 'certifications', fields: [{key:'exam_type',placeholder:'Exam'},{key:'students_certified',placeholder:'Students',type:'number'}], onAdd: addEntry, entries: sections.section_f?.certifications })
+                ),
+                React.createElement(Section, { title: 'G. Perception/Society Connect', max: 10, score: scores.section_g },
+                    React.createElement(EntryRow, { sec: 'section_g', sub: 'activities', fields: [{key:'activity',placeholder:'Activity'},{key:'points',placeholder:'Points',type:'number'}], onAdd: addEntry, entries: sections.section_g?.activities })
+                ),
+                React.createElement('div', { className: 'flex justify-end gap-3 sticky bottom-0 bg-gray-50 p-4 border-t' },
+                    React.createElement('button', { onClick: handleSave, disabled: saving, className: 'bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 disabled:opacity-50' }, saving ? 'Saving...' : 'Save Draft'),
+                    React.createElement('button', { onClick: handleSubmit, disabled: saving, className: 'bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50' }, saving ? 'Submitting...' : 'Submit')
+                )
+            );
+        }
+
+        // Appraisal List
+        function AppraisalListPage({ appraisals, statusColors, onView }) {
+            return React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                React.createElement('h3', { className: 'text-lg font-semibold mb-4' }, 'Appraisals'),
+                appraisals?.length > 0 ? React.createElement('table', { className: 'w-full' },
+                    React.createElement('thead', null,
+                        React.createElement('tr', { className: 'border-b' },
+                            React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Employee'),
+                            React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Year'),
+                            React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Score'),
+                            React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Status'),
+                            React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Actions')
+                        )
+                    ),
+                    React.createElement('tbody', null,
+                        appraisals.map(a =>
+                            React.createElement('tr', { key: a.id, className: 'border-b hover:bg-gray-50' },
+                                React.createElement('td', { className: 'py-2 px-3' }, React.createElement('p', { className: 'font-medium' }, a.full_name)),
+                                React.createElement('td', { className: 'py-2 px-3' }, a.academic_year),
+                                React.createElement('td', { className: 'py-2 px-3 font-medium' }, a.total_score || 'N/A'),
+                                React.createElement('td', { className: 'py-2 px-3' }, React.createElement('span', { className: `inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[a.status]}` }, a.status)),
+                                React.createElement('td', { className: 'py-2 px-3' }, React.createElement('button', { onClick: () => onView(a.id), className: 'text-primary-600 hover:underline text-sm' }, 'View'))
+                            )
+                        )
+                    )
+                ) : React.createElement('p', { className: 'text-gray-500 text-center py-8' }, 'No appraisals')
+            );
+        }
+
+        // Appraisal Detail
+        function AppraisalDetailPage({ statusColors, onBack }) {
+            return React.createElement('div', { className: 'space-y-4' },
+                React.createElement('button', { onClick: onBack, className: 'text-primary-600 hover:underline' }, '\u2190 Back to List'),
+                React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                    React.createElement('p', { className: 'text-gray-500' }, 'Click on an appraisal from the list to view details')
+                )
+            );
+        }
+
+        // Approval Page
+        function ApprovalPage({ statusColors, onRefresh }) {
+            const [pending, setPending] = useState([]);
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => { loadPending(); }, []);
+
+            const loadPending = async () => {
+                try {
+                    const res = await apiCall('/approval/pending');
+                    setPending(res.data || []);
+                } catch (e) { console.error(e); }
+                setLoading(false);
+            };
+
+            const handleAction = async (id, action) => {
+                try {
+                    await apiCall(`/approval/${id}`, { method: 'POST', body: JSON.stringify({ action, remarks: '' }) });
+                    alert(`${action}!`);
+                    loadPending();
+                    onRefresh();
+                } catch (e) { alert(e.error || 'Failed'); }
+            };
+
+            if (loading) return React.createElement('div', { className: 'loading' }, React.createElement('div', { className: 'spinner' }));
+
+            return React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                React.createElement('h3', { className: 'text-lg font-semibold mb-4' }, `Pending Reviews (${pending.length})`),
+                pending.length > 0 ? React.createElement('table', { className: 'w-full' },
+                    React.createElement('thead', null,
+                        React.createElement('tr', { className: 'border-b' },
+                            React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Faculty'),
+                            React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Score'),
+                            React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Status'),
+                            React.createElement('th', { className: 'text-left py-2 px-3 text-sm text-gray-500' }, 'Actions')
+                        )
+                    ),
+                    React.createElement('tbody', null,
+                        pending.map(a =>
+                            React.createElement('tr', { key: a.id, className: 'border-b' },
+                                React.createElement('td', { className: 'py-2 px-3' }, React.createElement('p', { className: 'font-medium' }, a.full_name)),
+                                React.createElement('td', { className: 'py-2 px-3' }, a.total_score || 'N/A'),
+                                React.createElement('td', { className: 'py-2 px-3' }, React.createElement('span', { className: `inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[a.status]}` }, a.status)),
+                                React.createElement('td', { className: 'py-2 px-3' },
+                                    React.createElement('div', { className: 'flex gap-2' },
+                                        React.createElement('button', { onClick: () => handleAction(a.id, 'Approved'), className: 'bg-green-100 text-green-700 px-3 py-1 rounded text-sm hover:bg-green-200' }, 'Approve'),
+                                        React.createElement('button', { onClick: () => handleAction(a.id, 'Rejected'), className: 'bg-red-100 text-red-700 px-3 py-1 rounded text-sm hover:bg-red-200' }, 'Reject')
+                                    )
+                                )
+                            )
+                        )
+                    )
+                ) : React.createElement('p', { className: 'text-gray-500 text-center py-8' }, 'No pending reviews')
+            );
+        }
+
+        // Analytics Page
+        function AnalyticsPage({ stats }) {
+            return React.createElement('div', { className: 'space-y-6' },
+                React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-4 gap-4' },
+                    React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                        React.createElement('p', { className: 'text-sm text-gray-500' }, 'Average Score'),
+                        React.createElement('p', { className: 'text-2xl font-bold' }, stats?.average_score || '0')
+                    ),
+                    React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                        React.createElement('p', { className: 'text-sm text-gray-500' }, 'Approved'),
+                        React.createElement('p', { className: 'text-2xl font-bold text-green-600' }, stats?.approved || 0)
+                    ),
+                    React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                        React.createElement('p', { className: 'text-sm text-gray-500' }, 'Draft'),
+                        React.createElement('p', { className: 'text-2xl font-bold text-gray-600' }, stats?.draft || 0)
+                    ),
+                    React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                        React.createElement('p', { className: 'text-sm text-gray-500' }, 'Academic Year'),
+                        React.createElement('p', { className: 'text-lg font-bold' }, stats?.academic_year || 'N/A')
+                    )
+                )
+            );
+        }
+
+        // Staff Management
+        function StaffPage() {
+            const [staff, setStaff] = useState([]);
+            const [form, setForm] = useState(false);
+            const [data, setData] = useState({ employee_id: '', full_name: '', email: '', password: '', role: 'Faculty', department: '', designation: '' });
+
+            useEffect(() => { loadStaff(); }, []);
+
+            const loadStaff = async () => {
+                try {
+                    const res = await apiCall('/staff/list');
+                    setStaff(res.data || []);
+                } catch (e) { console.error(e); }
+            };
+
+            const createStaff = async (e) => {
+                e.preventDefault();
+                try {
+                    await apiCall('/staff/create', { method: 'POST', body: JSON.stringify(data) });
+                    alert('Staff created!');
+                    setForm(false);
+                    loadStaff();
+                } catch (e) { alert(e.error || 'Failed'); }
+            };
+
+            const toggleActive = async (id) => {
+                try { await apiCall(`/staff/${id}/toggle-active`, { method: 'PUT' }); loadStaff(); }
+                catch (e) { alert('Failed'); }
+            };
+
+            return React.createElement('div', { className: 'space-y-4' },
+                React.createElement('button', { onClick: () => setForm(!form), className: 'bg-primary-600 text-white px-4 py-2 rounded-lg' }, '+ Add Staff'),
+                form && React.createElement('form', { onSubmit: createStaff, className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6 grid grid-cols-3 gap-3' },
+                    React.createElement('input', { className: 'px-3 py-2 border rounded', placeholder: 'Employee ID', value: data.employee_id, onChange: e => setData({...data, employee_id: e.target.value}), required: true }),
+                    React.createElement('input', { className: 'px-3 py-2 border rounded', placeholder: 'Full Name', value: data.full_name, onChange: e => setData({...data, full_name: e.target.value}), required: true }),
+                    React.createElement('input', { className: 'px-3 py-2 border rounded', placeholder: 'Email', type: 'email', value: data.email, onChange: e => setData({...data, email: e.target.value}), required: true }),
+                    React.createElement('input', { className: 'px-3 py-2 border rounded', placeholder: 'Password', type: 'password', value: data.password, onChange: e => setData({...data, password: e.target.value}), required: true }),
+                    React.createElement('select', { className: 'px-3 py-2 border rounded', value: data.role, onChange: e => setData({...data, role: e.target.value}) },
+                        ['Faculty','HOD','IQAC','Dean','Principal','Admin'].map(r => React.createElement('option', { key: r, value: r }, r))
+                    ),
+                    React.createElement('input', { className: 'px-3 py-2 border rounded', placeholder: 'Department', value: data.department, onChange: e => setData({...data, department: e.target.value}) }),
+                    React.createElement('button', { type: 'submit', className: 'bg-primary-600 text-white px-4 py-2 rounded col-span-3' }, 'Create')
+                ),
+                React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                    React.createElement('table', { className: 'w-full' },
+                        React.createElement('thead', null,
+                            React.createElement('tr', { className: 'border-b' },
+                                React.createElement('th', { className: 'text-left py-2 text-sm text-gray-500' }, 'Name'),
+                                React.createElement('th', { className: 'text-left py-2 text-sm text-gray-500' }, 'Role'),
+                                React.createElement('th', { className: 'text-left py-2 text-sm text-gray-500' }, 'Department'),
+                                React.createElement('th', { className: 'text-left py-2 text-sm text-gray-500' }, 'Status'),
+                                React.createElement('th', { className: 'text-left py-2 text-sm text-gray-500' }, 'Action')
+                            )
+                        ),
+                        React.createElement('tbody', null,
+                            staff.map(s =>
+                                React.createElement('tr', { key: s.id, className: 'border-b' },
+                                    React.createElement('td', { className: 'py-2' }, React.createElement('p', { className: 'font-medium' }, s.full_name), React.createElement('p', { className: 'text-sm text-gray-500' }, s.employee_id)),
+                                    React.createElement('td', { className: 'py-2' }, React.createElement('span', { className: 'inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-700' }, s.role)),
+                                    React.createElement('td', { className: 'py-2' }, s.department),
+                                    React.createElement('td', { className: 'py-2' }, React.createElement('span', { className: `inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${s.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}` }, s.is_active ? 'Active' : 'Inactive')),
+                                    React.createElement('td', { className: 'py-2' }, React.createElement('button', { onClick: () => toggleActive(s.id), className: 'text-sm text-primary-600' }, s.is_active ? 'Deactivate' : 'Activate'))
+                                )
+                            )
+                        )
+                    )
+                )
+            );
+        }
+
+        // Reports Page
+        function ReportsPage({ appraisals, statusColors }) {
+            const downloadReport = async (id) => {
+                try {
+                    const res = await apiCall(`/report/${id}/pdf`);
+                    const blob = new Blob([res.content], { type: 'text/html' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = `report_${id}.html`; a.click();
+                } catch (e) { alert('Failed'); }
+            };
+
+            return React.createElement('div', { className: 'card bg-white rounded-xl shadow-sm border border-gray-200 p-6' },
+                React.createElement('h3', { className: 'text-lg font-semibold mb-4' }, 'Reports'),
+                appraisals?.length > 0 ? React.createElement('table', { className: 'w-full' },
+                    React.createElement('thead', null,
+                        React.createElement('tr', { className: 'border-b' },
+                            React.createElement('th', { className: 'text-left py-2 text-sm text-gray-500' }, 'Faculty'),
+                            React.createElement('th', { className: 'text-left py-2 text-sm text-gray-500' }, 'Score'),
+                            React.createElement('th', { className: 'text-left py-2 text-sm text-gray-500' }, 'Status'),
+                            React.createElement('th', { className: 'text-left py-2 text-sm text-gray-500' }, 'Actions')
+                        )
+                    ),
+                    React.createElement('tbody', null,
+                        appraisals.map(a =>
+                            React.createElement('tr', { key: a.id, className: 'border-b' },
+                                React.createElement('td', { className: 'py-2' }, React.createElement('p', { className: 'font-medium' }, a.full_name)),
+                                React.createElement('td', { className: 'py-2' }, a.total_score || 'N/A'),
+                                React.createElement('td', { className: 'py-2' }, React.createElement('span', { className: `inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[a.status]}` }, a.status)),
+                                React.createElement('td', { className: 'py-2' },
+                                    React.createElement('button', { onClick: () => downloadReport(a.id), className: 'text-primary-600 hover:underline text-sm' }, 'Download Report')
+                                )
+                            )
+                        )
+                    )
+                ) : React.createElement('p', { className: 'text-gray-500 text-center py-8' }, 'No appraisals')
+            );
+        }
+
+        // Main App
+        function App() {
+            const { token } = useAuth();
+            return token ? React.createElement(DashboardPage) : React.createElement(LoginPage);
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('app'));
+        root.render(React.createElement(AuthProvider, null, React.createElement(App)));
+    </script>
+</body>
+</html>

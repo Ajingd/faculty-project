@@ -1,0 +1,29 @@
+
+> fpas-frontend@1.0.0 dev
+> vite
+
+
+  [32m[1mVITE[22m v5.4.21[39m  [2mready in [0m[1m370[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m3000[22m/[39m
+[2m[32m  ➜[39m[22m[2m  press [22m[1mh + enter[22m[2m to show help[22m
+[2m11:10:58 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/index.css[22m
+[2m11:11:41 am[22m [36m[1m[vite][22m[39m [32mpage reload [39m[2mtailwind.config.js[22m
+[2m11:12:55 am[22m [36m[1m[vite][22m[39m [32mpage reload [39m[2mindex.html[22m
+[2m11:16:39 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/Profile.jsx, /src/index.css[22m
+[2m11:17:03 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/Documents.jsx, /src/index.css[22m
+[2m11:17:31 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/Gallery.jsx, /src/index.css[22m
+[2m11:17:32 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/AppraisalDetail.jsx, /src/index.css[22m
+[2m11:18:12 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/ApprovalPage.jsx, /src/index.css[22m
+[2m11:18:30 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/AuditLogs.jsx, /src/index.css[22m
+[2m11:18:38 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/Analytics.jsx, /src/index.css[22m
+[2m11:19:07 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/Reports.jsx, /src/index.css[22m
+[2m11:19:23 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/AcademicYears.jsx, /src/index.css[22m
+[2m11:19:59 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/StaffManagement.jsx, /src/index.css[22m
+[2m11:22:03 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/AppraisalForm.jsx, /src/index.css[22m
+[2m11:22:03 am[22m [36m[1m[vite][22m[39m [33mhmr invalidate [39m[2m/src/pages/AppraisalForm.jsx[22m Could not Fast Refresh (export removed)
+[2m11:22:03 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/App.jsx, /src/index.css[22m
+[2m11:28:37 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/AppraisalForm.jsx, /src/index.css[22m
+[2m11:29:31 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/AppraisalList.jsx, /src/index.css[22m
+[2m11:51:45 am[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/Login.jsx, /src/index.css[22m
+^C

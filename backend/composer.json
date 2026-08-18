@@ -1,0 +1,17 @@
+{
+    "name": "fpas/backend",
+    "description": "FPAS Backend",
+    "config": {
+        "policy": {
+            "advisories": {
+                "block": false
+            }
+        }
+    },
+    "require": {
+        "dompdf/dompdf": "^2.0"
+    },
+    "autoload": {
+        "classmap": ["core/", "controllers/", "middleware/", "config/"]
+    }
+}
